@@ -1,0 +1,30 @@
+# Konfigurasi go2rtc untuk menjembatani Xiaomi Outdoor Camera AW300 (mxiang.camera.mod13)
+# menjadi RTSP lokal agar bisa dibaca oleh OpenCV + YOLOv8n.
+
+api:
+  listen: ":1984"
+
+rtsp:
+  listen: ":8554"
+
+log:
+  xiaomi: trace
+
+# Langkah setelah menjalankan go2rtc.exe:
+# 1. Buka http://127.0.0.1:1984 di browser
+# 2. Klik "Add" -> "Xiaomi"
+# 3. Login akun Mi Home (pilih region yang sama dengan Mi Home, biasanya "sg" untuk Indonesia atau "cn" untuk unit China)
+# 4. Copy URL xiaomi://... untuk AW300 lalu masukkan ke bagian streams di tab "Config" dengan nama "aw300", contoh:
+#
+# streams:
+#   aw300: xiaomi://USER_ID:sg@192.168.1.XXX?did=DEVICE_ID&model=mxiang.camera.mod13
+#
+# Setelah disimpan & restart go2rtc, RTSP akan aktif di:
+#   rtsp://127.0.0.1:8554/aw300
+streams:
+  aw300: xiaomi://6904798120:sg@10.113.19.241?did=1107689604&model=mxiang.camera.mod13&subtype=1
+  aw300_hd: xiaomi://6904798120:sg@10.113.19.241?did=1107689604&model=mxiang.camera.mod13&subtype=2
+  aw300_auto: xiaomi://6904798120:sg@10.113.19.241?did=1107689604&model=mxiang.camera.mod13
+xiaomi:
+  "6785148070": V1:9d2wTZnSKA8D7PcQtwbCZK0cIcT1CzqHzMQGUOL2sdS8DVgoX2JDhvwFFTxwE+8i3cG74jzrCeXkTa64reva3q00ZY8KSmWHa5pbr7wSslSqbPq9dAL0tPrJYcBQQPtqsn49hXDPE9nZ/UTh57/1bidoEqD7cxtPsxuDtizK+rrM/XntC63anyZENaSFN9zcIsndPjlkNnkcsuZEazkN5hR47rxLW16jCYRkAceOuZXN43atT/Or5/rOiCjaNKy9K9e1nkU58kJQw2hM/0Pug8937CMo8LvYyeYKvNXDlg0=
+  "6904798120": V1:9d2wTZnSKA8D7PcQtwbCZGo3fjUqDGgSt374Q1+kohlbwlnHxm4eBxn8vic5cB5V7CILcM8NLyw2Yfden4yUTRkVYZelhzSYimIMrTtkVY27u26iLAcy5od4sQlCWx+qYQ3YbcnRl/yipa2RfIZ19BGu7F6EDgzCjtU60pVf1KNwTS73VUohfS5Ebx4gdYptEjKG8OOT3zcXA5r+Bb0DkGoTXz4ZdSZMsWRMF8RsvWBKDC24Bq05QvgJ0lhUG6p4zG/NBCmBoBBB2fgEUN+FUojEbR9M7+p59qfseIqBOcY=

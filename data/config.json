@@ -1,0 +1,38 @@
+{
+  "auto_wifi_switch": true,
+  "default_wifi_ssid": "Nanaue",
+  "default_camera": {
+    "account_id": "6904798120",
+    "region": "sg",
+    "ip": "10.113.19.241",
+    "did": "1107689604",
+    "model": "mxiang.camera.mod13",
+    "subtype": "1",
+    "mac": "98:a8:29:61:49:de",
+    "source_mode": "go2rtc",
+    "custom_source": ""
+  },
+  "wifi_profiles": {
+    "Nanaue": {
+      "ssid": "Nanaue",
+      "label": "Wi-Fi Awal (Bawaan)",
+      "account_id": "6904798120",
+      "region": "sg",
+      "ip": "10.113.19.241",
+      "did": "1107689604",
+      "model": "mxiang.camera.mod13",
+      "subtype": "1",
+      "mac": "98:a8:29:61:49:de",
+      "source_mode": "go2rtc",
+      "custom_source": ""
+    }
+  },
+  "detection": {
+    "yolo_enabled": true,
+    "conf": 0.2,
+    "imgsz": 640,
+    "classes": null,
+    "auto_snapshot": true,
+    "cooldown": 8.0
+  }
+}
