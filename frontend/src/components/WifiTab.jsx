@@ -17,6 +17,7 @@ const EMPTY_FORM = {
 
 export default function WifiTab({
   wifiData,
+  xiaomiData,
   go2rtcInfo,
   go2rtcLogs,
   onRefreshWifi,
@@ -28,12 +29,19 @@ export default function WifiTab({
   onPingCamera,
   onRestartGo2rtc,
   onFetchLogs,
+  onFetchXiaomiDevices,
+  onAutoSyncXiaomi,
+  onSelectXiaomiDevice,
+  onToggleAutoXiaomiSync,
+  onXiaomiLogin,
 }) {
   const current = wifiData?.current || {}
   const activeCam = wifiData?.active_camera || {}
   const profiles = wifiData?.profiles || []
   const savedSsids = wifiData?.windows_saved_ssids || []
   const nearby = wifiData?.nearby_networks || []
+  const miAccounts = xiaomiData?.accounts || []
+  const miDevices = xiaomiData?.devices || []
 
   const [form, setForm] = useState(EMPTY_FORM)
   const [busy, setBusy] = useState(false)
@@ -41,6 +49,10 @@ export default function WifiTab({
   const [pingResult, setPingResult] = useState(null)
   const [showAdvanced, setShowAdvanced] = useState(false)
   const [showLogs, setShowLogs] = useState(false)
+  const [showMiLogin, setShowMiLogin] = useState(false)
+  const [miLoginCreds, setMiLoginCreds] = useState({ username: '', password: '', captcha: '', verify: '' })
+  const [miChallenge, setMiChallenge] = useState(null)
+  const [miError, setMiError] = useState(null)
 
   useEffect(() => {
     if (activeCam && activeCam.ip) {
@@ -59,7 +71,7 @@ export default function WifiTab({
         custom_source: activeCam.custom_source || '',
       }))
     }
-  }, [current.ssid, activeCam.ip, activeCam.ssid])
+  }, [current.ssid, activeCam.ip, activeCam.did, activeCam.account_id, activeCam.ssid])
 
   const loadProfileIntoForm = (profile) => {
     setForm({
@@ -115,6 +127,50 @@ export default function WifiTab({
     setBusy(true)
     try {
       await onSaveProfile(form)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleScanMiDevices = async () => {
+    setBusy(true)
+    try {
+      await onFetchXiaomiDevices(form.region || 'sg')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleAutoSyncNow = async () => {
+    setBusy(true)
+    try {
+      await onAutoSyncXiaomi(form.region || 'sg')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleSubmitMiLogin = async (e) => {
+    e.preventDefault()
+    setBusy(true)
+    setMiError(null)
+    try {
+      const payload = miChallenge
+        ? miChallenge.captcha
+          ? { captcha: miLoginCreds.captcha }
+          : { verify: miLoginCreds.verify }
+        : { username: miLoginCreds.username, password: miLoginCreds.password }
+
+      const res = await onXiaomiLogin(payload)
+      if (res?.ok) {
+        setShowMiLogin(false)
+        setMiChallenge(null)
+        setMiLoginCreds({ username: '', password: '', captcha: '', verify: '' })
+      } else if (res?.status === 'challenge') {
+        setMiChallenge(res)
+      } else {
+        setMiError(res?.message || 'Gagal menghubungkan akun Mi Home')
+      }
     } finally {
       setBusy(false)
     }
@@ -284,6 +340,194 @@ export default function WifiTab({
       </div>
 
       <div className="sidebar-stack">
+        {/* Kartu Ganti Perangkat Mi Home Otomatis & 1-Klik */}
+        <div className="card">
+          <div className="card-header" style={{ flexWrap: 'wrap' }}>
+            <div>
+              <h3 className="card-title">Perangkat Mi Home (Otomatis & 1-Klik)</h3>
+              <div className="muted" style={{ fontSize: '0.75rem', marginTop: 2 }}>
+                Akun terhubung:{' '}
+                <span className="mono">
+                  {miAccounts.length > 0 ? miAccounts.join(', ') : 'Belum ada'}
+                </span>
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                style={{ padding: '6px 12px', fontSize: '0.8rem' }}
+                disabled={busy}
+                onClick={handleAutoSyncNow}
+              >
+                Auto-Sync Sekarang
+              </button>
+              <button
+                type="button"
+                className="btn btn-yellow-soft"
+                style={{ padding: '6px 11px', fontSize: '0.8rem' }}
+                disabled={busy}
+                onClick={handleScanMiDevices}
+              >
+                Scan Mi Home
+              </button>
+              <button
+                type="button"
+                className="btn"
+                style={{ padding: '6px 11px', fontSize: '0.8rem' }}
+                onClick={() => {
+                  setShowMiLogin(!showMiLogin)
+                  setMiChallenge(null)
+                  setMiError(null)
+                }}
+              >
+                {showMiLogin ? 'Tutup Login' : '+ Login Akun Mi Home'}
+              </button>
+            </div>
+          </div>
+
+          <div className="toggle-row" style={{ padding: '4px 2px 10px', borderBottom: '1px solid var(--border)', marginBottom: 10 }}>
+            <div>
+              <div style={{ fontSize: '0.82rem', fontWeight: 600 }}>
+                Otomatis Sesuaikan Perangkat / IP Saat Startup & Putus
+              </div>
+              <div className="muted" style={{ fontSize: '0.74rem' }}>
+                Jika ganti perangkat atau IP berubah di Mi Home, dashboard otomatis mendeteksi & menyambung
+              </div>
+            </div>
+            <button
+              type="button"
+              className={`switch ${wifiData?.auto_xiaomi_sync !== false ? 'on' : ''}`}
+              onClick={() => onToggleAutoXiaomiSync(!(wifiData?.auto_xiaomi_sync !== false))}
+            />
+          </div>
+
+          {showMiLogin && (
+            <form
+              onSubmit={handleSubmitMiLogin}
+              style={{
+                padding: 12,
+                borderRadius: 10,
+                background: 'var(--bg-subtle)',
+                border: '1px solid var(--border)',
+                marginBottom: 12,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8,
+              }}
+            >
+              <div style={{ fontWeight: 700, fontSize: '0.83rem' }}>
+                Hubungkan Akun Mi Home (Xiaomi)
+              </div>
+              {miError && (
+                <span className="badge badge-rose" style={{ alignSelf: 'flex-start' }}>
+                  {miError}
+                </span>
+              )}
+              {!miChallenge ? (
+                <div className="form-grid">
+                  <div className="form-field">
+                    <label>Email / No. HP / ID Xiaomi</label>
+                    <input
+                      className="input"
+                      required
+                      value={miLoginCreds.username}
+                      onChange={(e) => setMiLoginCreds({ ...miLoginCreds, username: e.target.value })}
+                      placeholder="email atau id xiaomi"
+                    />
+                  </div>
+                  <div className="form-field">
+                    <label>Kata Sandi Mi Home</label>
+                    <input
+                      type="password"
+                      className="input"
+                      required
+                      value={miLoginCreds.password}
+                      onChange={(e) => setMiLoginCreds({ ...miLoginCreds, password: e.target.value })}
+                      placeholder="password"
+                    />
+                  </div>
+                </div>
+              ) : miChallenge.captcha ? (
+                <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <img
+                    src={`data:image/jpeg;base64,${miChallenge.captcha}`}
+                    alt="Captcha Xiaomi"
+                    style={{ height: 42, borderRadius: 6, border: '1px solid var(--border)' }}
+                  />
+                  <input
+                    className="input"
+                    style={{ maxWidth: 160 }}
+                    required
+                    value={miLoginCreds.captcha}
+                    onChange={(e) => setMiLoginCreds({ ...miLoginCreds, captcha: e.target.value })}
+                    placeholder="Kode Captcha"
+                  />
+                </div>
+              ) : (
+                <div className="form-field">
+                  <label>
+                    Kode Verifikasi ({miChallenge.verify_email || miChallenge.verify_phone || '2FA'})
+                  </label>
+                  <input
+                    className="input"
+                    required
+                    value={miLoginCreds.verify}
+                    onChange={(e) => setMiLoginCreds({ ...miLoginCreds, verify: e.target.value })}
+                    placeholder="Masukkan kode OTP dari Xiaomi"
+                  />
+                </div>
+              )}
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button type="submit" className="btn btn-primary" style={{ padding: '6px 14px' }} disabled={busy}>
+                  {miChallenge ? 'Kirim Verifikasi' : 'Login & Sinkronkan'}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {miDevices.length === 0 ? (
+            <div className="muted" style={{ fontSize: '0.8rem', padding: '6px 2px' }}>
+              Belum ada kamera terdeteksi. Klik <strong>Scan Mi Home</strong> atau login akun Mi Home baru di atas.
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {miDevices.map((dev) => {
+                const isSelected =
+                  activeCam?.did === dev.did &&
+                  activeCam?.account_id === dev.account_id &&
+                  activeCam?.ip === dev.ip
+                return (
+                  <div
+                    key={`${dev.account_id}-${dev.did}`}
+                    className={`profile-item ${isSelected ? 'active-profile' : ''}`}
+                  >
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <strong>{dev.name}</strong>
+                        {isSelected && <span className="badge badge-green">Dipakai Sekarang</span>}
+                        {!dev.is_camera && <span className="badge badge-muted">Non-Kamera</span>}
+                      </div>
+                      <div className="muted mono" style={{ fontSize: '0.74rem', marginTop: 2 }}>
+                        IP: {dev.ip || '-'} | DID: {dev.did} | Akun: {dev.account_id} ({dev.region})
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className={`btn ${isSelected ? '' : 'btn-yellow-soft'}`}
+                      style={{ padding: '6px 12px', fontSize: '0.78rem', flexShrink: 0 }}
+                      disabled={busy || isSelected}
+                      onClick={() => onSelectXiaomiDevice(dev)}
+                    >
+                      {isSelected ? 'Aktif' : 'Pakai Perangkat Ini'}
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+
         <form className="card" onSubmit={handleSubmit}>
           <div className="card-header">
             <h3 className="card-title">Atur Kamera untuk Wi-Fi</h3>

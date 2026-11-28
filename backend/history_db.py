@@ -1,4 +1,4 @@
-"""SQLite history and snapshot storage for YOLOv8n detection events."""
+"""SQLite history, snapshot, and video recording storage for Smart CCTV AI."""
 
 from __future__ import annotations
 
@@ -11,12 +11,14 @@ from typing import Any
 
 
 class HistoryDB:
-    """Stores detection history metadata in SQLite and snapshots on disk."""
+    """Stores detection snapshot history and recorded video clips in SQLite + disk."""
 
     def __init__(self, data_dir: Path) -> None:
         self.data_dir = data_dir
         self.snapshots_dir = data_dir / "snapshots"
         self.snapshots_dir.mkdir(parents=True, exist_ok=True)
+        self.recordings_dir = data_dir / "recordings"
+        self.recordings_dir.mkdir(parents=True, exist_ok=True)
         self.db_path = data_dir / "history.db"
         self._lock = threading.Lock()
         self._init_db()
@@ -39,12 +41,42 @@ class HistoryDB:
                     total_objects INTEGER NOT NULL,
                     summary TEXT NOT NULL,
                     snapshot_filename TEXT NOT NULL,
-                    manual INTEGER NOT NULL DEFAULT 0
+                    manual INTEGER NOT NULL DEFAULT 0,
+                    camera_id TEXT NOT NULL DEFAULT 'aw300',
+                    camera_name TEXT NOT NULL DEFAULT 'Xiaomi AW300'
+                )
+                """
+            )
+            for col, ddl in (
+                ("camera_id", "ALTER TABLE events ADD COLUMN camera_id TEXT NOT NULL DEFAULT 'aw300'"),
+                ("camera_name", "ALTER TABLE events ADD COLUMN camera_name TEXT NOT NULL DEFAULT 'Xiaomi AW300'"),
+            ):
+                try:
+                    conn.execute(ddl)
+                except sqlite3.OperationalError:
+                    pass
+
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_events_created_at ON events(created_at DESC)"
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS recordings (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    created_at TEXT NOT NULL,
+                    camera_id TEXT NOT NULL,
+                    camera_name TEXT NOT NULL,
+                    duration_sec REAL NOT NULL DEFAULT 0,
+                    frame_count INTEGER NOT NULL DEFAULT 0,
+                    resolution TEXT NOT NULL DEFAULT '',
+                    filename TEXT NOT NULL,
+                    file_size INTEGER NOT NULL DEFAULT 0,
+                    with_yolo INTEGER NOT NULL DEFAULT 1
                 )
                 """
             )
             conn.execute(
-                "CREATE INDEX IF NOT EXISTS idx_events_created_at ON events(created_at DESC)"
+                "CREATE INDEX IF NOT EXISTS idx_recordings_created_at ON recordings(created_at DESC)"
             )
             conn.commit()
 
@@ -56,6 +88,8 @@ class HistoryDB:
         detections: list[dict[str, Any]],
         snapshot_filename: str,
         manual: bool = False,
+        camera_id: str = "aw300",
+        camera_name: str = "Xiaomi AW300",
     ) -> dict[str, Any]:
         counts: dict[str, dict[str, Any]] = {}
         for item in detections:
@@ -71,7 +105,7 @@ class HistoryDB:
         if grouped:
             summary = ", ".join(f"{x['count']} {x['label']}" for x in grouped)
         else:
-            summary = "Snapshot Manual" if manual else "Tanpa objek"
+            summary = "Screenshot Manual" if manual else "Tanpa objek"
 
         created_at = datetime.now().isoformat(timespec="seconds")
         labels_json = json.dumps(grouped, ensure_ascii=False)
@@ -81,8 +115,8 @@ class HistoryDB:
                 """
                 INSERT INTO events (
                     created_at, wifi_ssid, source, labels_json,
-                    total_objects, summary, snapshot_filename, manual
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    total_objects, summary, snapshot_filename, manual, camera_id, camera_name
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     created_at,
@@ -93,6 +127,8 @@ class HistoryDB:
                     summary,
                     snapshot_filename,
                     1 if manual else 0,
+                    camera_id or "aw300",
+                    camera_name or camera_id or "Kamera",
                 ),
             )
             conn.commit()
@@ -108,6 +144,8 @@ class HistoryDB:
             "summary": summary,
             "snapshot_url": f"/snapshots/{snapshot_filename}",
             "manual": manual,
+            "camera_id": camera_id or "aw300",
+            "camera_name": camera_name or camera_id or "Kamera",
         }
 
     def list_events(
@@ -117,16 +155,20 @@ class HistoryDB:
         offset: int = 0,
         label: str | None = None,
         search: str | None = None,
+        camera_id: str | None = None,
     ) -> dict[str, Any]:
         clauses: list[str] = []
         params: list[Any] = []
         if label and label != "all":
             clauses.append("labels_json LIKE ?")
             params.append(f'%"label": "{label}"%')
+        if camera_id and camera_id != "all":
+            clauses.append("camera_id = ?")
+            params.append(camera_id)
         if search:
-            clauses.append("(summary LIKE ? OR wifi_ssid LIKE ? OR created_at LIKE ?)")
+            clauses.append("(summary LIKE ? OR wifi_ssid LIKE ? OR created_at LIKE ? OR camera_name LIKE ?)")
             term = f"%{search}%"
-            params.extend([term, term, term])
+            params.extend([term, term, term, term])
 
         where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         with self._lock, self._connect() as conn:
@@ -134,7 +176,8 @@ class HistoryDB:
             rows = conn.execute(
                 f"""
                 SELECT id, created_at, wifi_ssid, source, labels_json,
-                       total_objects, summary, snapshot_filename, manual
+                       total_objects, summary, snapshot_filename, manual,
+                       camera_id, camera_name
                 FROM events
                 {where}
                 ORDER BY id DESC
@@ -156,6 +199,8 @@ class HistoryDB:
                     "summary": row["summary"],
                     "snapshot_url": f"/snapshots/{row['snapshot_filename']}",
                     "manual": bool(row["manual"]),
+                    "camera_id": row["camera_id"] or "aw300",
+                    "camera_name": row["camera_name"] or "Xiaomi AW300",
                 }
             )
         return {"total": total, "items": items}
@@ -166,38 +211,149 @@ class HistoryDB:
                 "SELECT snapshot_filename FROM events WHERE id = ?",
                 (event_id,),
             ).fetchone()
-            if not row:
+            if row is None:
                 return False
-            snap = self.snapshots_dir / row["snapshot_filename"]
             conn.execute("DELETE FROM events WHERE id = ?", (event_id,))
             conn.commit()
-        if snap.exists():
-            try:
-                snap.unlink()
-            except OSError:
-                pass
-        return True
+            snap_path = self.snapshots_dir / row["snapshot_filename"]
+            if snap_path.exists():
+                snap_path.unlink(missing_ok=True)
+            return True
 
     def clear_events(self) -> int:
         with self._lock, self._connect() as conn:
             rows = conn.execute("SELECT snapshot_filename FROM events").fetchall()
-            deleted = conn.execute("DELETE FROM events").rowcount
+            count = len(rows)
+            conn.execute("DELETE FROM events")
             conn.commit()
         for row in rows:
-            snap = self.snapshots_dir / row["snapshot_filename"]
-            if snap.exists():
-                try:
-                    snap.unlink()
-                except OSError:
-                    pass
-        return deleted
+            snap_path = self.snapshots_dir / row["snapshot_filename"]
+            if snap_path.exists():
+                snap_path.unlink(missing_ok=True)
+        return count
 
-    def get_stats(self) -> dict[str, Any]:
-        today = datetime.now().strftime("%Y-%m-%d")
+    # ------------------------------------------------------------------
+    # Video Recordings
+    # ------------------------------------------------------------------
+    def add_recording(
+        self,
+        *,
+        camera_id: str,
+        camera_name: str,
+        duration_sec: float,
+        frame_count: int,
+        resolution: str,
+        filename: str,
+        file_size: int,
+        with_yolo: bool = True,
+    ) -> dict[str, Any]:
+        created_at = datetime.now().isoformat(timespec="seconds")
+        with self._lock, self._connect() as conn:
+            cursor = conn.execute(
+                """
+                INSERT INTO recordings (
+                    created_at, camera_id, camera_name, duration_sec,
+                    frame_count, resolution, filename, file_size, with_yolo
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    created_at,
+                    camera_id,
+                    camera_name,
+                    round(duration_sec, 1),
+                    frame_count,
+                    resolution,
+                    filename,
+                    file_size,
+                    1 if with_yolo else 0,
+                ),
+            )
+            conn.commit()
+            rec_id = cursor.lastrowid
+        return {
+            "id": rec_id,
+            "created_at": created_at,
+            "camera_id": camera_id,
+            "camera_name": camera_name,
+            "duration_sec": round(duration_sec, 1),
+            "frame_count": frame_count,
+            "resolution": resolution,
+            "filename": filename,
+            "video_url": f"/recordings/{filename}",
+            "file_size": file_size,
+            "with_yolo": with_yolo,
+        }
+
+    def list_recordings(self, *, limit: int = 50, camera_id: str | None = None) -> dict[str, Any]:
+        clauses: list[str] = []
+        params: list[Any] = []
+        if camera_id and camera_id != "all":
+            clauses.append("camera_id = ?")
+            params.append(camera_id)
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        with self._lock, self._connect() as conn:
+            total = conn.execute(f"SELECT COUNT(*) FROM recordings {where}", params).fetchone()[0]
+            rows = conn.execute(
+                f"""
+                SELECT id, created_at, camera_id, camera_name, duration_sec,
+                       frame_count, resolution, filename, file_size, with_yolo
+                FROM recordings
+                {where}
+                ORDER BY id DESC
+                LIMIT ?
+                """,
+                [*params, limit],
+            ).fetchall()
+
+        items = [
+            {
+                "id": r["id"],
+                "created_at": r["created_at"],
+                "camera_id": r["camera_id"],
+                "camera_name": r["camera_name"],
+                "duration_sec": r["duration_sec"],
+                "frame_count": r["frame_count"],
+                "resolution": r["resolution"],
+                "filename": r["filename"],
+                "video_url": f"/recordings/{r['filename']}",
+                "file_size": r["file_size"],
+                "with_yolo": bool(r["with_yolo"]),
+            }
+            for r in rows
+        ]
+        return {"total": total, "items": items}
+
+    def delete_recording(self, rec_id: int) -> bool:
+        with self._lock, self._connect() as conn:
+            row = conn.execute("SELECT filename FROM recordings WHERE id = ?", (rec_id,)).fetchone()
+            if row is None:
+                return False
+            conn.execute("DELETE FROM recordings WHERE id = ?", (rec_id,))
+            conn.commit()
+            path = self.recordings_dir / row["filename"]
+            if path.exists():
+                path.unlink(missing_ok=True)
+            return True
+
+    def clear_recordings(self) -> int:
+        with self._lock, self._connect() as conn:
+            rows = conn.execute("SELECT filename FROM recordings").fetchall()
+            count = len(rows)
+            conn.execute("DELETE FROM recordings")
+            conn.commit()
+        for row in rows:
+            path = self.recordings_dir / row["filename"]
+            if path.exists():
+                path.unlink(missing_ok=True)
+        return count
+
+    def get_stats(self) -> dict[str, int]:
+        today_prefix = datetime.now().strftime("%Y-%m-%d")
         with self._lock, self._connect() as conn:
             total = conn.execute("SELECT COUNT(*) FROM events").fetchone()[0]
-            today_count = conn.execute(
+            today = conn.execute(
                 "SELECT COUNT(*) FROM events WHERE created_at LIKE ?",
-                (f"{today}%",),
+                (f"{today_prefix}%",),
             ).fetchone()[0]
-        return {"total_events": total, "today_events": today_count}
+            total_rec = conn.execute("SELECT COUNT(*) FROM recordings").fetchone()[0]
+        return {"total_events": total, "today_events": today, "total_recordings": total_rec}

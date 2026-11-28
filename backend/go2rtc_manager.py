@@ -119,6 +119,55 @@ class Go2RTCManager:
             pass
         return result
 
+    def get_stream_audio_busy(self, stream_name: str = "aw300") -> bool:
+        """Return True if a WebRTC/audio consumer or active backchannel sender is attached."""
+        if not self.is_api_alive():
+            return False
+        try:
+            with urlopen(f"{self.api_base}/api/streams", timeout=1.5) as resp:
+                data = json.loads(resp.read().decode("utf-8", errors="replace"))
+            stream = data.get(stream_name) or {}
+            for prod in stream.get("producers") or []:
+                if prod.get("senders"):
+                    return True
+            for cons in stream.get("consumers") or []:
+                fmt = str(cons.get("format_name") or "").lower()
+                if fmt in ("webrtc", "mse", "mp4", "hls"):
+                    return True
+                if cons.get("receivers"):
+                    return True
+        except (URLError, OSError, ValueError):
+            pass
+        return False
+
+    def reset_stream(self, stream_name: str, new_src: str | None = None) -> bool:
+        """Force-close active P2P/RTSP session for one stream and re-register its source."""
+        if not self.is_api_alive():
+            return False
+        from urllib.parse import quote
+
+        try:
+            del_req = Request(
+                f"{self.api_base}/api/streams?src={quote(stream_name)}",
+                method="DELETE",
+            )
+            with urlopen(del_req, timeout=3.0):
+                pass
+        except (URLError, OSError):
+            pass
+
+        if new_src:
+            try:
+                put_req = Request(
+                    f"{self.api_base}/api/streams?name={quote(stream_name)}&src={quote(new_src)}",
+                    method="PUT",
+                )
+                with urlopen(put_req, timeout=3.0):
+                    return True
+            except (URLError, OSError):
+                return False
+        return True
+
     def get_logs(self) -> list[str]:
         return list(self._logs)
 
