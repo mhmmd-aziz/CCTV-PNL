@@ -1,0 +1,25 @@
+# Salin file ini menjadi go2rtc.yaml (jangan commit go2rtc.yaml asli ke Git!)
+# Token akun Mi Home akan otomatis diisi saat login melalui dashboard:
+# Menu "Setup Kamera & Grid" -> "Login Akun Mi Home", atau otomatis disinkronkan oleh backend.
+
+api:
+  listen: ":1984"
+  origin: "*"
+
+rtsp:
+  listen: ":8554"
+
+log:
+  xiaomi: trace
+
+streams:
+  # Contoh kamera Xiaomi Outdoor Camera AW300 (mxiang.camera.mod13):
+  # subtype=1 (SD 640x360), subtype=0 (HD 2K 2304x1296), subtype=3 (Auto 2K)
+  aw300: xiaomi://<XIAOMI_ACCOUNT_ID>:sg@<CAMERA_LOCAL_IP>?did=<DEVICE_DID>&model=mxiang.camera.mod13&subtype=1
+
+  # Contoh kamera RTSP merek lain (Tapo / EZVIZ / Hikvision / Dahua):
+  # teras_tapo: rtsp://USER:PASSWORD@192.168.1.50:554/stream1
+
+xiaomi:
+  # Diisi otomatis saat login lewat dashboard atau POST http://127.0.0.1:1984/api/xiaomi
+  # "<XIAOMI_ACCOUNT_ID>": "<ENCRYPTED_MI_HOME_TOKEN>"

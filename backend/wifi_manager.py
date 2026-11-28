@@ -329,7 +329,7 @@ def login_xiaomi_account(form_data: dict[str, str], api_base: str = "http://127.
 
 
 def discover_camera_ip(
-    mac: str = "98:a8:29:61:49:de",
+    mac: str = "",
     account_id: str | None = None,
     region: str = "sg",
     did: str | None = None,

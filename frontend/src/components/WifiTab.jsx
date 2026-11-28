@@ -3,13 +3,13 @@ import { useEffect, useState } from 'react'
 const EMPTY_FORM = {
   ssid: '',
   label: '',
-  account_id: '6904798120',
+  account_id: '',
   region: 'sg',
-  ip: '10.113.19.241',
-  did: '1107689604',
+  ip: '',
+  did: '',
   model: 'mxiang.camera.mod13',
   subtype: '1',
-  mac: '98:a8:29:61:49:de',
+  mac: '',
   source_mode: 'go2rtc',
   custom_source: '',
   set_as_default: false,
@@ -58,15 +58,15 @@ export default function WifiTab({
     if (activeCam && activeCam.ip) {
       setForm((prev) => ({
         ...prev,
-        ssid: current.ssid || activeCam.ssid || prev.ssid || 'Nanaue',
+        ssid: current.ssid || activeCam.ssid || prev.ssid || '',
         label: activeCam.label || current.ssid || 'Profil Wi-Fi',
-        account_id: activeCam.account_id || '6904798120',
+        account_id: activeCam.account_id || '',
         region: activeCam.region || 'sg',
-        ip: activeCam.ip || '10.113.19.241',
-        did: activeCam.did || '1107689604',
+        ip: activeCam.ip || '',
+        did: activeCam.did || '',
         model: activeCam.model || 'mxiang.camera.mod13',
         subtype: String(activeCam.subtype || '1'),
-        mac: activeCam.mac || '98:a8:29:61:49:de',
+        mac: activeCam.mac || '',
         source_mode: activeCam.source_mode || 'go2rtc',
         custom_source: activeCam.custom_source || '',
       }))
@@ -207,7 +207,7 @@ export default function WifiTab({
                   <span className="badge badge-green">Terkonfigurasi</span>
                 ) : (
                   <span className="badge badge-yellow">
-                    Pakai Bawaan ({wifiData?.default_wifi_ssid || 'Nanaue'})
+                    Pakai Bawaan ({wifiData?.default_wifi_ssid || 'Default-WiFi'})
                   </span>
                 )}
               </div>
@@ -551,7 +551,7 @@ export default function WifiTab({
                 required
                 value={form.ssid}
                 onChange={(e) => setForm({ ...form, ssid: e.target.value })}
-                placeholder="Contoh: Nanaue"
+                placeholder="Contoh: WiFi-Rumah"
               />
             </div>
 
@@ -587,7 +587,7 @@ export default function WifiTab({
                       style={{ flex: 1, minWidth: 160 }}
                       value={form.ip}
                       onChange={(e) => setForm({ ...form, ip: e.target.value })}
-                      placeholder="10.113.19.241"
+                      placeholder="192.168.1.100"
                     />
                     <button
                       type="button"

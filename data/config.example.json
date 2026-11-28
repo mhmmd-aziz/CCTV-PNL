@@ -1,0 +1,65 @@
+{
+  "auto_wifi_switch": true,
+  "auto_xiaomi_sync": true,
+  "default_wifi_ssid": "Default-WiFi",
+  "default_camera": {
+    "account_id": "",
+    "region": "sg",
+    "ip": "",
+    "did": "",
+    "model": "mxiang.camera.mod13",
+    "subtype": "1",
+    "mac": "00:00:00:00:00:00",
+    "source_mode": "go2rtc",
+    "custom_source": ""
+  },
+  "wifi_profiles": {
+    "Default-WiFi": {
+      "ssid": "Default-WiFi",
+      "label": "Wi-Fi Utama",
+      "account_id": "",
+      "region": "sg",
+      "ip": "",
+      "did": "",
+      "model": "mxiang.camera.mod13",
+      "subtype": "1",
+      "mac": "00:00:00:00:00:00",
+      "source_mode": "go2rtc",
+      "custom_source": ""
+    }
+  },
+  "cameras": [
+    {
+      "id": "aw300",
+      "name": "Xiaomi Outdoor Camera AW300",
+      "brand": "xiaomi",
+      "source_mode": "xiaomi",
+      "enabled": true,
+      "is_primary": true,
+      "yolo_enabled": true,
+      "audio_supported": true,
+      "talk_supported": true,
+      "account_id": "",
+      "region": "sg",
+      "ip": "",
+      "did": "",
+      "model": "mxiang.camera.mod13",
+      "subtype": "1",
+      "mac": "00:00:00:00:00:00",
+      "ssid": "",
+      "rtsp_url": "",
+      "webcam_index": "0",
+      "use_go2rtc": true,
+      "rotation": 0,
+      "flip_h": false
+    }
+  ],
+  "detection": {
+    "yolo_enabled": true,
+    "conf": 0.4,
+    "imgsz": 640,
+    "classes": null,
+    "auto_snapshot": true,
+    "cooldown": 8.0
+  }
+}

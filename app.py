@@ -1077,7 +1077,7 @@ def scan_camera_ip(payload: DiscoverReq) -> dict[str, Any]:
     with state.wifi_lock:
         cam = dict(state.active_cam)
     return discover_camera_ip(
-        mac=payload.mac or cam.get("mac", "98:a8:29:61:49:de"),
+        mac=payload.mac or cam.get("mac", ""),
         account_id=payload.account_id or cam.get("account_id"),
         region=payload.region or cam.get("region", "sg"),
         did=payload.did or cam.get("did"),

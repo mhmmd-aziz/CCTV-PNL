@@ -10,8 +10,8 @@ from typing import Any
 
 import yaml
 
-DEFAULT_CAMERA_MAC = "98:a8:29:61:49:de"
-DEFAULT_WIFI_SSID = "Nanaue"
+DEFAULT_CAMERA_MAC = "00:00:00:00:00:00"
+DEFAULT_WIFI_SSID = "Default-WiFi"
 
 
 def _parse_xiaomi_url(url: str) -> dict[str, str]:
@@ -117,10 +117,10 @@ class ConfigManager:
 
     def _seed_from_go2rtc(self) -> dict[str, Any]:
         default_cam = {
-            "account_id": "6904798120",
+            "account_id": "",
             "region": "sg",
-            "ip": "10.113.19.241",
-            "did": "1107689604",
+            "ip": "",
+            "did": "",
             "model": "mxiang.camera.mod13",
             "subtype": "1",
             "mac": DEFAULT_CAMERA_MAC,

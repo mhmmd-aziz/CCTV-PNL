@@ -1,0 +1,33 @@
+# Secrets & user-specific configs (never commit!)
+go2rtc.yaml
+.env
+.env.*
+!.env.example
+data/*
+!data/config.example.json
+
+# Runtime caches & AI settings
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyc
+.venv/
+venv/
+Ultralytics/
+
+# Binaries & downloaded model weights
+*.exe
+*.zip
+*.pt
+*.onnx
+
+# Frontend dependencies & build artifacts
+frontend/node_modules/
+frontend/dist/
+
+# IDE & OS clutter
+.vscode/
+.idea/
+*.log
+Thumbs.db
+.DS_Store
